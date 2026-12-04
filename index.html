@@ -80,7 +80,7 @@
       padding: 16px;
       border-radius: 16px;
       font-weight: 700;
-      font-size: 1rem;
+      font-size: 0.98rem;
       text-align: center;
       line-height: 1.35;
       animation: pop 0.16s ease-out;
@@ -113,7 +113,7 @@
       border: none;
       color: #fff;
       font-weight: 800;
-      font-size: 1.18rem;
+      font-size: 1.15rem;
       cursor: pointer;
       user-select: none;
       transition: transform 0.08s ease;
@@ -129,27 +129,67 @@
     }
     .big-btn .emoji { font-size: 2rem; line-height: 1; }
     .big-btn .label-wrap { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
-    .big-btn .hint { font-size: 0.8rem; font-weight: 500; opacity: 0.88; margin-top: 2px; }
+    .big-btn .hint { font-size: 0.78rem; font-weight: 500; opacity: 0.9; margin-top: 2px; }
     input[type="file"] { display: none; }
-    .preview-box {
+    .recent-wrap {
       display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .recent-wrap.show { display: flex; }
+    .recent-header {
+      display: flex;
       align-items: center;
-      gap: 12px;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .recent-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .recent-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
       background: #0b1222;
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 10px;
+      padding: 8px 10px;
     }
-    .preview-box.show { display: flex; }
-    .preview-box img {
-      width: 56px;
-      height: 56px;
+    .recent-item img {
+      width: 48px;
+      height: 48px;
       object-fit: cover;
-      border-radius: 10px;
+      border-radius: 9px;
       flex-shrink: 0;
     }
-    .preview-meta { font-size: 0.82rem; color: var(--muted); flex: 1; }
-    .preview-meta strong { display: block; color: var(--text); font-size: 0.9rem; margin-bottom: 2px; }
+    .recent-meta {
+      flex: 1;
+      min-width: 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .recent-meta strong {
+      display: block;
+      color: var(--text);
+      font-size: 0.86rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mini-btn {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .mini-btn:active { background: #2563eb; border-color: #2563eb; }
     .label {
       font-size: 0.78rem;
       text-transform: uppercase;
@@ -219,14 +259,12 @@
 
     <div id="banner" class="banner"></div>
 
-    <!-- Setup box (shown only if no channel is configured yet, or when ⚙️ is clicked) -->
     <div id="setupCard" class="card hidden">
       <div class="label">Código do canal do PC</div>
       <input id="channelInput" type="text" placeholder="Ex: pc022-clip-..." autocomplete="off" />
       <button id="saveChannelBtn" class="btn" type="button">Salvar canal</button>
     </div>
 
-    <!-- Main 1-tap photo actions -->
     <div id="mainArea" class="wrap" style="gap:16px;">
       <div class="card">
         <label class="big-btn camera" for="cameraInput">
@@ -241,20 +279,19 @@
           <span class="emoji">🖼️</span>
           <span class="label-wrap">
             <span>Escolher da Galeria</span>
-            <span class="hint">Seleciona a foto e já joga no Ctrl+V</span>
+            <span class="hint">Selecione 1 ou várias fotos de uma vez</span>
           </span>
         </label>
 
         <input id="cameraInput" type="file" accept="image/*" capture="environment" />
-        <input id="galleryInput" type="file" accept="image/*" />
+        <input id="galleryInput" type="file" accept="image/*" multiple />
 
-        <div id="previewBox" class="preview-box">
-          <img id="previewImg" alt="Última foto" />
-          <div class="preview-meta">
-            <strong id="previewTitle">Última foto enviada</strong>
-            <span id="previewInfo"></span>
+        <div id="recentWrap" class="recent-wrap">
+          <div class="recent-header">
+            <span class="label">Enviadas agora</span>
+            <button id="resendBatchBtn" class="mini-btn hidden" type="button">Reenviar lote</button>
           </div>
-          <button id="resendBtn" class="btn ghost" type="button" style="padding:9px 12px; font-size:0.8rem;">Reenviar</button>
+          <div id="recentList" class="recent-list"></div>
         </div>
       </div>
 
@@ -278,6 +315,7 @@
   <script>
     const NTFY_SERVER = "https://ntfy.sh";
     const STORAGE_KEY = "clipshare_ntfy_channel";
+    const MAX_RECENT = 12;
 
     const dot = document.getElementById("dot");
     const subText = document.getElementById("subText");
@@ -289,18 +327,17 @@
     const saveChannelBtn = document.getElementById("saveChannelBtn");
     const cameraInput = document.getElementById("cameraInput");
     const galleryInput = document.getElementById("galleryInput");
-    const previewBox = document.getElementById("previewBox");
-    const previewImg = document.getElementById("previewImg");
-    const previewTitle = document.getElementById("previewTitle");
-    const previewInfo = document.getElementById("previewInfo");
-    const resendBtn = document.getElementById("resendBtn");
+    const recentWrap = document.getElementById("recentWrap");
+    const recentList = document.getElementById("recentList");
+    const resendBatchBtn = document.getElementById("resendBatchBtn");
     const textInput = document.getElementById("textInput");
     const sendTextBtn = document.getElementById("sendTextBtn");
     const pasteBtn = document.getElementById("pasteBtn");
 
     let channel = "";
-    let lastPhotoBlob = null;
     let bannerTimer = null;
+    let recentPhotos = [];
+    let lastBatch = [];
 
     function normalizeChannel(raw) {
       if (!raw) return "";
@@ -390,61 +427,168 @@
         ctx.drawImage(bitmap, 0, 0, w, h);
         bitmap.close();
         const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
-        if (blob) return { blob, w, h };
+        if (blob) return { blob, w, h, name: file.name || "foto.jpg" };
       } catch (_) {}
-      return { blob: file, w: 0, h: 0 };
+      return { blob: file, w: 0, h: 0, name: file.name || "foto.jpg" };
     }
 
-    async function sendPhotoBlob(blob, dimsText = "") {
+    async function postSingleBlob(blob, filename = "foto.jpg", batchHeader = null) {
+      const headers = {
+        "Filename": filename.replace(/[^a-zA-Z0-9._-]/g, "_") || "foto.jpg",
+        "Content-Type": blob.type || "image/jpeg"
+      };
+      if (batchHeader) {
+        headers["Title"] = batchHeader;
+      }
+      const res = await fetch(`${NTFY_SERVER}/${encodeURIComponent(channel)}`, {
+        method: "POST",
+        headers,
+        body: blob
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    }
+
+    function renderRecent() {
+      if (recentPhotos.length === 0) {
+        recentWrap.classList.remove("show");
+        return;
+      }
+      recentWrap.classList.add("show");
+      resendBatchBtn.classList.toggle("hidden", lastBatch.length < 2);
+      if (lastBatch.length >= 2) {
+        resendBatchBtn.textContent = `Colar todas (${lastBatch.length})`;
+      }
+
+      recentList.innerHTML = "";
+      for (const item of recentPhotos) {
+        const row = document.createElement("div");
+        row.className = "recent-item";
+
+        const img = document.createElement("img");
+        img.src = item.thumbUrl;
+        img.alt = item.name;
+        row.appendChild(img);
+
+        const meta = document.createElement("div");
+        meta.className = "recent-meta";
+        const strong = document.createElement("strong");
+        strong.textContent = item.label;
+        const span = document.createElement("span");
+        span.textContent = item.info;
+        meta.appendChild(strong);
+        meta.appendChild(span);
+        row.appendChild(meta);
+
+        const btn = document.createElement("button");
+        btn.className = "mini-btn";
+        btn.type = "button";
+        btn.textContent = "Só esta";
+        btn.onclick = async () => {
+          showBanner("⏳ Enviando esta foto pro Ctrl+V...", "loading", 0);
+          try {
+            await postSingleBlob(item.blob, "foto.jpg", null);
+            showBanner("✅ Foto individual no Ctrl+V do PC!", "ok", 4500);
+          } catch (err) {
+            showBanner("❌ Erro: " + err.message, "err", 5500);
+          }
+        };
+        row.appendChild(btn);
+        recentList.appendChild(row);
+      }
+    }
+
+    function addRecentEntry(prepared) {
+      const kb = Math.round(prepared.blob.size / 1024);
+      const now = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      const dims = prepared.w && prepared.h ? ` • ${prepared.w}×${prepared.h}` : "";
+      recentPhotos.unshift({
+        blob: prepared.blob,
+        name: prepared.name,
+        thumbUrl: URL.createObjectURL(prepared.blob),
+        label: prepared.name || "Foto",
+        info: `${now} • ${kb} KB${dims}`
+      });
+      if (recentPhotos.length > MAX_RECENT) {
+        const removed = recentPhotos.pop();
+        try { URL.revokeObjectURL(removed.thumbUrl); } catch (_) {}
+      }
+    }
+
+    async function sendPreparedList(preparedList) {
       if (!channel) {
         showBanner("⚠️ Canal não configurado.", "err", 4000);
         return;
       }
-      showBanner("⏳ Enviando foto pro Ctrl+V do PC...", "loading", 0);
+      const total = preparedList.length;
+      if (total === 0) return;
+
+      if (total === 1) {
+        showBanner("⏳ Enviando foto pro Ctrl+V do PC...", "loading", 0);
+        try {
+          await postSingleBlob(preparedList[0].blob, "foto.jpg", null);
+          lastBatch = [];
+          showBanner("✅ FOTO NO CTRL+V DO PC! Pode colar agora.", "ok", 5500);
+        } catch (err) {
+          showBanner("❌ Erro ao enviar foto: " + err.message, "err", 6500);
+        }
+        return;
+      }
+
+      // Multiple photos -> send as ordered batch (PC puts all together in CF_HDROP!)
+      const batchId = Math.random().toString(16).slice(2, 10);
+      lastBatch = preparedList.slice();
       try {
-        const res = await fetch(`${NTFY_SERVER}/${encodeURIComponent(channel)}`, {
-          method: "POST",
-          headers: {
-            "Filename": "foto.jpg",
-            "Content-Type": blob.type || "image/jpeg"
-          },
-          body: blob
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        lastPhotoBlob = blob;
-        const kb = Math.round(blob.size / 1024);
-        const now = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-        previewImg.src = URL.createObjectURL(blob);
-        previewTitle.textContent = "✅ Enviada pro Ctrl+V!";
-        previewInfo.textContent = `${now} • ${kb} KB${dimsText ? " • " + dimsText : ""}`;
-        previewBox.classList.add("show");
-        showBanner("✅ FOTO NO CTRL+V DO PC! Pode colar agora.", "ok", 5500);
+        for (let i = 0; i < total; i++) {
+          showBanner(`⏳ Enviando foto ${i + 1} de ${total} pro Ctrl+V...`, "loading", 0);
+          const idxStr = String(i + 1).padStart(2, "0");
+          await postSingleBlob(
+            preparedList[i].blob,
+            `foto_${idxStr}.jpg`,
+            `batch:${batchId}:${i + 1}/${total}`
+          );
+        }
+        showBanner(`✅ ${total} FOTOS NO CTRL+V DO PC! Pode colar todas de uma vez (ou toque em "Só esta" abaixo).`, "ok", 6500);
       } catch (err) {
-        showBanner("❌ Erro ao enviar foto: " + err.message, "err", 6500);
+        showBanner("❌ Erro ao enviar lote: " + err.message, "err", 6500);
       }
     }
 
-    async function handleFile(file) {
-      if (!file) return;
-      showBanner("⏳ Preparando foto...", "loading", 0);
-      const { blob, w, h } = await prepareJpeg(file);
-      await sendPhotoBlob(blob, w && h ? `${w}×${h}` : "");
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList || []).filter((f) => f && f.size > 0);
+      if (files.length === 0) return;
+
+      const preparedList = [];
+      for (let i = 0; i < files.length; i++) {
+        showBanner(
+          files.length > 1
+            ? `⏳ Preparando foto ${i + 1} de ${files.length}...`
+            : "⏳ Preparando foto...",
+          "loading",
+          0
+        );
+        const prepared = await prepareJpeg(files[i]);
+        preparedList.push(prepared);
+        addRecentEntry(prepared);
+      }
+      renderRecent();
+      await sendPreparedList(preparedList);
+      renderRecent();
     }
 
     cameraInput.addEventListener("change", (e) => {
-      const f = e.target.files && e.target.files[0];
+      const files = e.target.files;
+      if (files && files.length) handleFiles(files);
       cameraInput.value = "";
-      if (f) handleFile(f);
     });
 
     galleryInput.addEventListener("change", (e) => {
-      const f = e.target.files && e.target.files[0];
+      const files = e.target.files;
+      if (files && files.length) handleFiles(files);
       galleryInput.value = "";
-      if (f) handleFile(f);
     });
 
-    resendBtn.addEventListener("click", () => {
-      if (lastPhotoBlob) sendPhotoBlob(lastPhotoBlob);
+    resendBatchBtn.addEventListener("click", () => {
+      if (lastBatch.length >= 2) sendPreparedList(lastBatch);
     });
 
     async function sendText(val) {
