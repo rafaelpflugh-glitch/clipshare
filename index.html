@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Foto Ctrl+V" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <title>Foto → Ctrl+V</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111c33;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      padding: max(18px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: center;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 460px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand img {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    .brand .sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+      display: inline-block;
+    }
+    .dot.warn { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+    .banner {
+      display: none;
+      padding: 16px;
+      border-radius: 16px;
+      font-weight: 700;
+      font-size: 1rem;
+      text-align: center;
+      line-height: 1.35;
+      animation: pop 0.16s ease-out;
+    }
+    .banner.show { display: block; }
+    .banner.ok { background: rgba(22, 163, 74, 0.22); border: 1.5px solid #22c55e; color: #bbf7d0; }
+    .banner.loading { background: rgba(37, 99, 235, 0.22); border: 1.5px solid #60a5fa; color: #dbeafe; }
+    .banner.err { background: rgba(220, 38, 38, 0.22); border: 1.5px solid #f87171; color: #fecaca; }
+    @keyframes pop {
+      from { transform: scale(0.97); opacity: 0.6; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .big-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      width: 100%;
+      padding: 24px 18px;
+      border-radius: 18px;
+      border: none;
+      color: #fff;
+      font-weight: 800;
+      font-size: 1.18rem;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.08s ease;
+    }
+    .big-btn:active { transform: scale(0.97); }
+    .big-btn.camera {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.35);
+    }
+    .big-btn.gallery {
+      background: linear-gradient(135deg, #0d9488, #0f766e);
+      box-shadow: 0 10px 24px rgba(13, 148, 136, 0.3);
+    }
+    .big-btn .emoji { font-size: 2rem; line-height: 1; }
+    .big-btn .label-wrap { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+    .big-btn .hint { font-size: 0.8rem; font-weight: 500; opacity: 0.88; margin-top: 2px; }
+    input[type="file"] { display: none; }
+    .preview-box {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      background: #0b1222;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+    }
+    .preview-box.show { display: flex; }
+    .preview-box img {
+      width: 56px;
+      height: 56px;
+      object-fit: cover;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    .preview-meta { font-size: 0.82rem; color: var(--muted); flex: 1; }
+    .preview-meta strong { display: block; color: var(--text); font-size: 0.9rem; margin-bottom: 2px; }
+    .label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    textarea, input[type="text"] {
+      width: 100%;
+      background: #0b1222;
+      border: 1px solid #263449;
+      border-radius: 14px;
+      color: var(--text);
+      padding: 12px 14px;
+      font-size: 0.98rem;
+      font-family: inherit;
+      outline: none;
+    }
+    textarea { min-height: 82px; resize: vertical; }
+    textarea:focus, input[type="text"]:focus { border-color: #3b82f6; }
+    .row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+    .btn {
+      border: none;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-weight: 700;
+      font-size: 0.96rem;
+      cursor: pointer;
+      color: #fff;
+      background: #2563eb;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn.ghost { background: #1e293b; color: #e2e8f0; }
+    .tip {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .hidden { display: none !important; }
+    .cfg-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div class="brand">
+        <img src="icon-192.png" alt="Ícone" />
+        <div>
+          <h1>Foto → Ctrl+V</h1>
+          <div class="sub">
+            <span id="dot" class="dot"></span>
+            <span id="subText">Pronto para enviar ao PC</span>
+          </div>
+        </div>
+      </div>
+      <button id="cfgToggle" class="cfg-btn" type="button" title="Trocar canal">⚙️</button>
+    </div>
+
+    <div id="banner" class="banner"></div>
+
+    <!-- Setup box (shown only if no channel is configured yet, or when ⚙️ is clicked) -->
+    <div id="setupCard" class="card hidden">
+      <div class="label">Código do canal do PC</div>
+      <input id="channelInput" type="text" placeholder="Ex: pc022-clip-..." autocomplete="off" />
+      <button id="saveChannelBtn" class="btn" type="button">Salvar canal</button>
+    </div>
+
+    <!-- Main 1-tap photo actions -->
+    <div id="mainArea" class="wrap" style="gap:16px;">
+      <div class="card">
+        <label class="big-btn camera" for="cameraInput">
+          <span class="emoji">📷</span>
+          <span class="label-wrap">
+            <span>Tirar Foto</span>
+            <span class="hint">Abre a câmera e manda direto pro Ctrl+V</span>
+          </span>
+        </label>
+
+        <label class="big-btn gallery" for="galleryInput">
+          <span class="emoji">🖼️</span>
+          <span class="label-wrap">
+            <span>Escolher da Galeria</span>
+            <span class="hint">Seleciona a foto e já joga no Ctrl+V</span>
+          </span>
+        </label>
+
+        <input id="cameraInput" type="file" accept="image/*" capture="environment" />
+        <input id="galleryInput" type="file" accept="image/*" />
+
+        <div id="previewBox" class="preview-box">
+          <img id="previewImg" alt="Última foto" />
+          <div class="preview-meta">
+            <strong id="previewTitle">Última foto enviada</strong>
+            <span id="previewInfo"></span>
+          </div>
+          <button id="resendBtn" class="btn ghost" type="button" style="padding:9px 12px; font-size:0.8rem;">Reenviar</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="label">Enviar texto para o Ctrl+V</div>
+        <textarea id="textInput" placeholder="Cole ou digite texto, link, código..."></textarea>
+        <div class="row">
+          <button id="sendTextBtn" class="btn" type="button">📋 Enviar texto pro Ctrl+V</button>
+          <button id="pasteBtn" class="btn ghost" type="button">Colar</button>
+        </div>
+      </div>
+
+      <div class="tip">
+        Para virar ícone no celular:<br />
+        <strong>Android (Chrome):</strong> menu ⋮ → <em>Adicionar à tela inicial</em><br />
+        <strong>iPhone (Safari):</strong> Compartilhar → <em>Adicionar à Tela de Início</em>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const NTFY_SERVER = "https://ntfy.sh";
+    const STORAGE_KEY = "clipshare_ntfy_channel";
+
+    const dot = document.getElementById("dot");
+    const subText = document.getElementById("subText");
+    const banner = document.getElementById("banner");
+    const setupCard = document.getElementById("setupCard");
+    const mainArea = document.getElementById("mainArea");
+    const cfgToggle = document.getElementById("cfgToggle");
+    const channelInput = document.getElementById("channelInput");
+    const saveChannelBtn = document.getElementById("saveChannelBtn");
+    const cameraInput = document.getElementById("cameraInput");
+    const galleryInput = document.getElementById("galleryInput");
+    const previewBox = document.getElementById("previewBox");
+    const previewImg = document.getElementById("previewImg");
+    const previewTitle = document.getElementById("previewTitle");
+    const previewInfo = document.getElementById("previewInfo");
+    const resendBtn = document.getElementById("resendBtn");
+    const textInput = document.getElementById("textInput");
+    const sendTextBtn = document.getElementById("sendTextBtn");
+    const pasteBtn = document.getElementById("pasteBtn");
+
+    let channel = "";
+    let lastPhotoBlob = null;
+    let bannerTimer = null;
+
+    function normalizeChannel(raw) {
+      if (!raw) return "";
+      let v = raw.trim();
+      v = v.replace(/^https?:\/\/ntfy\.sh\//i, "");
+      v = v.replace(/^#/, "").replace(/^\?c=/, "").replace(/\/+$/, "");
+      return v.replace(/[^a-zA-Z0-9_-]/g, "");
+    }
+
+    function detectChannel() {
+      const hashVal = normalizeChannel(window.location.hash);
+      const queryVal = normalizeChannel(new URLSearchParams(window.location.search).get("c") || "");
+      const savedVal = normalizeChannel(localStorage.getItem(STORAGE_KEY) || "");
+      const found = hashVal || queryVal || savedVal;
+      if (found) {
+        localStorage.setItem(STORAGE_KEY, found);
+        if (window.location.hash !== "#" + found) {
+          history.replaceState(null, "", window.location.pathname + "#" + found);
+        }
+      }
+      return found;
+    }
+
+    function attachDynamicManifest() {
+      try {
+        const base = window.location.href.split("#")[0].split("?")[0].replace(/index\.html$/, "");
+        const manifest = {
+          name: "Foto para Ctrl+V",
+          short_name: "Foto Ctrl+V",
+          start_url: window.location.href,
+          display: "standalone",
+          background_color: "#0b1120",
+          theme_color: "#0b1120",
+          icons: [
+            { src: base + "icon-192.png", sizes: "192x192", type: "image/png", purpose: "any maskable" },
+            { src: base + "icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }
+          ]
+        };
+        const link = document.createElement("link");
+        link.rel = "manifest";
+        link.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
+        document.head.appendChild(link);
+      } catch (_) {}
+    }
+
+    function updateUiState() {
+      if (channel) {
+        dot.className = "dot";
+        const label = channel.split("-")[0].toUpperCase();
+        subText.textContent = `Conectado ao ${label} • Pronto pro Ctrl+V`;
+        setupCard.classList.add("hidden");
+        mainArea.classList.remove("hidden");
+        channelInput.value = channel;
+      } else {
+        dot.className = "dot warn";
+        subText.textContent = "Informe o canal do PC";
+        setupCard.classList.remove("hidden");
+        mainArea.classList.add("hidden");
+      }
+    }
+
+    function showBanner(msg, type = "ok", ms = 5000) {
+      clearTimeout(bannerTimer);
+      banner.textContent = msg;
+      banner.className = "banner show " + type;
+      if (type === "ok" && navigator.vibrate) {
+        try { navigator.vibrate(50); } catch (_) {}
+      }
+      if (ms > 0) {
+        bannerTimer = setTimeout(() => { banner.className = "banner"; }, ms);
+      }
+    }
+
+    async function prepareJpeg(file) {
+      const MAX_DIM = 1920;
+      try {
+        const bitmap = await createImageBitmap(file);
+        const scale = Math.min(1, MAX_DIM / Math.max(bitmap.width, bitmap.height));
+        const w = Math.max(1, Math.round(bitmap.width * scale));
+        const h = Math.max(1, Math.round(bitmap.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(bitmap, 0, 0, w, h);
+        bitmap.close();
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+        if (blob) return { blob, w, h };
+      } catch (_) {}
+      return { blob: file, w: 0, h: 0 };
+    }
+
+    async function sendPhotoBlob(blob, dimsText = "") {
+      if (!channel) {
+        showBanner("⚠️ Canal não configurado.", "err", 4000);
+        return;
+      }
+      showBanner("⏳ Enviando foto pro Ctrl+V do PC...", "loading", 0);
+      try {
+        const res = await fetch(`${NTFY_SERVER}/${encodeURIComponent(channel)}`, {
+          method: "POST",
+          headers: {
+            "Filename": "foto.jpg",
+            "Content-Type": blob.type || "image/jpeg"
+          },
+          body: blob
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        lastPhotoBlob = blob;
+        const kb = Math.round(blob.size / 1024);
+        const now = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        previewImg.src = URL.createObjectURL(blob);
+        previewTitle.textContent = "✅ Enviada pro Ctrl+V!";
+        previewInfo.textContent = `${now} • ${kb} KB${dimsText ? " • " + dimsText : ""}`;
+        previewBox.classList.add("show");
+        showBanner("✅ FOTO NO CTRL+V DO PC! Pode colar agora.", "ok", 5500);
+      } catch (err) {
+        showBanner("❌ Erro ao enviar foto: " + err.message, "err", 6500);
+      }
+    }
+
+    async function handleFile(file) {
+      if (!file) return;
+      showBanner("⏳ Preparando foto...", "loading", 0);
+      const { blob, w, h } = await prepareJpeg(file);
+      await sendPhotoBlob(blob, w && h ? `${w}×${h}` : "");
+    }
+
+    cameraInput.addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      cameraInput.value = "";
+      if (f) handleFile(f);
+    });
+
+    galleryInput.addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      galleryInput.value = "";
+      if (f) handleFile(f);
+    });
+
+    resendBtn.addEventListener("click", () => {
+      if (lastPhotoBlob) sendPhotoBlob(lastPhotoBlob);
+    });
+
+    async function sendText(val) {
+      const text = (val ?? textInput.value);
+      if (!text || !text.trim()) {
+        showBanner("⚠️ Digite ou cole um texto primeiro.", "err", 3000);
+        return;
+      }
+      showBanner("⏳ Enviando texto pro Ctrl+V...", "loading", 0);
+      try {
+        const res = await fetch(`${NTFY_SERVER}/${encodeURIComponent(channel)}`, {
+          method: "POST",
+          body: text
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        textInput.value = "";
+        showBanner("✅ TEXTO NO CTRL+V DO PC! Pode colar agora.", "ok", 4500);
+      } catch (err) {
+        showBanner("❌ Erro ao enviar texto: " + err.message, "err", 6000);
+      }
+    }
+
+    sendTextBtn.addEventListener("click", () => sendText());
+
+    pasteBtn.addEventListener("click", async () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const clip = await navigator.clipboard.readText();
+          if (clip) {
+            textInput.value = clip;
+            await sendText(clip);
+            return;
+          }
+        }
+      } catch (_) {}
+      textInput.focus();
+      showBanner("ℹ️ Segure no campo acima e toque em Colar.", "loading", 3500);
+    });
+
+    cfgToggle.addEventListener("click", () => {
+      setupCard.classList.toggle("hidden");
+    });
+
+    saveChannelBtn.addEventListener("click", () => {
+      const clean = normalizeChannel(channelInput.value);
+      if (!clean) {
+        showBanner("⚠️ Cole o código ou link do canal.", "err", 3500);
+        return;
+      }
+      channel = clean;
+      localStorage.setItem(STORAGE_KEY, channel);
+      history.replaceState(null, "", window.location.pathname + "#" + channel);
+      updateUiState();
+      showBanner("✅ Canal salvo!", "ok", 2500);
+    });
+
+    channel = detectChannel();
+    updateUiState();
+    attachDynamicManifest();
+  </script>
+</body>
+</html>
